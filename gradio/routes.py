@@ -271,26 +271,27 @@ class App(FastAPI):
                     "root": root_path,
                 }
 
+            template = "frontend/index.html"
+            if blocks.share:
+                # `share.html` is the CDN-based build that is only created by the
+                # release scripts. When it is not available (e.g. a source install
+                # or a fork), fall back to the locally built frontend.
+                try:
+                    templates.get_template("frontend/share.html")
+                    template = "frontend/share.html"
+                except TemplateNotFound:
+                    pass
             try:
-                template = (
-                    "frontend/share.html" if blocks.share else "frontend/index.html"
-                )
                 return templates.TemplateResponse(
                     request,
                     template,
                     {"config": config},
                 )
             except TemplateNotFound as err:
-                if blocks.share:
-                    raise ValueError(
-                        "Did you install Gradio from source files? Share mode only "
-                        "works when Gradio is installed through the pip package."
-                    ) from err
-                else:
-                    raise ValueError(
-                        "Did you install Gradio from source files? You need to build "
-                        "the frontend by running /scripts/build_frontend.sh"
-                    ) from err
+                raise ValueError(
+                    "Did you install Gradio from source files? You need to build "
+                    "the frontend by running /scripts/build_frontend.sh"
+                ) from err
 
         @app.get("/info/", dependencies=[Depends(login_check)])
         @app.get("/info", dependencies=[Depends(login_check)])
