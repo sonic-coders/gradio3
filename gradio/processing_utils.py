@@ -257,9 +257,7 @@ def _convert(image, dtype, force_copy=False, uniform=False):
     dtype_range = {
         bool: (False, True),
         np.bool_: (False, True),
-        np.bool8: (False, True),
         float: (-1, 1),
-        np.float_: (-1, 1),
         np.float16: (-1, 1),
         np.float32: (-1, 1),
         np.float64: (-1, 1),
@@ -383,7 +381,13 @@ def _convert(image, dtype, force_copy=False, uniform=False):
     #   is a subclass of that type (e.g. `np.floating` will allow
     #   `float32` and `float64` arrays through)
 
-    if np.issubdtype(dtype_in, np.obj2sctype(dtype)):
+    # `np.obj2sctype` was removed in NumPy 2.0, so resolve the scalar type manually.
+    if isinstance(dtype, type) and issubclass(dtype, np.generic):
+        dtype_type = dtype
+    else:
+        dtype_type = np.dtype(dtype).type
+
+    if np.issubdtype(dtype_in, dtype_type):
         if force_copy:
             image = image.copy()
         return image

@@ -312,7 +312,10 @@ def run_coro_in_background(func: Callable, *args, **kwargs):
     Returns:
 
     """
-    event_loop = asyncio.get_event_loop()
+    try:
+        event_loop = asyncio.get_running_loop()
+    except RuntimeError:
+        event_loop = asyncio.get_event_loop_policy().get_event_loop()
     return event_loop.create_task(func(*args, **kwargs))
 
 

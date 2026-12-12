@@ -23,7 +23,6 @@ import fastapi
 import httpx
 import markupsafe
 import orjson
-import pkg_resources
 from fastapi import Depends, FastAPI, File, HTTPException, UploadFile, WebSocket, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import (
@@ -52,10 +51,11 @@ from gradio.utils import cancel_tasks, run_coro_in_background, set_task_name
 
 mimetypes.init()
 
-STATIC_TEMPLATE_LIB = pkg_resources.resource_filename("gradio", "templates/")
-STATIC_PATH_LIB = pkg_resources.resource_filename("gradio", "templates/frontend/static")
-BUILD_PATH_LIB = pkg_resources.resource_filename("gradio", "templates/frontend/assets")
-VERSION_FILE = pkg_resources.resource_filename("gradio", "version.txt")
+_PACKAGE_DIR = Path(__file__).resolve().parent
+STATIC_TEMPLATE_LIB = str(_PACKAGE_DIR / "templates") + os.sep
+STATIC_PATH_LIB = str(_PACKAGE_DIR / "templates" / "frontend" / "static")
+BUILD_PATH_LIB = str(_PACKAGE_DIR / "templates" / "frontend" / "assets")
+VERSION_FILE = str(_PACKAGE_DIR / "version.txt")
 with open(VERSION_FILE) as version_file:
     VERSION = version_file.read()
 
@@ -270,8 +270,9 @@ class App(FastAPI):
                     "frontend/share.html" if blocks.share else "frontend/index.html"
                 )
                 return templates.TemplateResponse(
+                    request,
                     template,
-                    {"request": request, "config": config},
+                    {"config": config},
                 )
             except TemplateNotFound as err:
                 if blocks.share:

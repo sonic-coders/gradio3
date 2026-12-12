@@ -6,10 +6,10 @@ import os
 import pkgutil
 import threading
 import warnings
-from distutils.version import StrictVersion
 from typing import Any
 
 import requests
+from packaging.version import Version
 
 import gradio
 from gradio.context import Context
@@ -43,7 +43,7 @@ def version_check():
         latest_pkg_version = requests.get(url=PKG_VERSION_URL, timeout=3).json()[
             "version"
         ]
-        if StrictVersion(latest_pkg_version) > StrictVersion(current_pkg_version):
+        if Version(latest_pkg_version) > Version(current_pkg_version):
             print(
                 f"IMPORTANT: You are using gradio version {current_pkg_version}, "
                 f"however version {latest_pkg_version} is available, please upgrade."
