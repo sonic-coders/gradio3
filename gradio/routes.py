@@ -9,6 +9,7 @@ import json
 import mimetypes
 import os
 import posixpath
+import re
 import secrets
 import tempfile
 import traceback
@@ -374,19 +375,27 @@ class App(FastAPI):
                 raise HTTPException(403, f"File not allowed: {path_or_url}.")
 
             range_val = request.headers.get("Range", "").strip()
-            if range_val.startswith("bytes=") and "-" in range_val:
-                range_val = range_val[6:]
-                start, end = range_val.split("-")
-                if start.isnumeric() and end.isnumeric():
-                    start = int(start)
-                    end = int(end)
-                    response = ranged_response.RangedFileResponse(
+            # Only a single "bytes=<start>-[<end>]" range is supported. Anything else
+            # (multiple ranges, suffix ranges, malformed values) is ignored and the
+            # whole file is returned, which is valid per RFC 9110.
+            range_match = re.fullmatch(r"bytes=(\d+)-(\d*)", range_val)
+            if range_match:
+                file_size = os.stat(abs_path).st_size
+                start = int(range_match.group(1))
+                end = int(range_match.group(2)) if range_match.group(2) else None
+                if file_size > 0 and start >= file_size:
+                    raise HTTPException(
+                        416,
+                        "Requested range not satisfiable.",
+                        headers={"Content-Range": f"bytes */{file_size}"},
+                    )
+                if file_size > 0 and (end is None or end >= start):
+                    return ranged_response.RangedFileResponse(
                         abs_path,
                         ranged_response.OpenRange(start, end),
                         dict(request.headers),
                         stat_result=os.stat(abs_path),
                     )
-                    return response
             return FileResponse(abs_path, headers={"Accept-Ranges": "bytes"})
 
         @app.get("/file/{path:path}", dependencies=[Depends(login_check)])

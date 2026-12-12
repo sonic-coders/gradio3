@@ -35,8 +35,9 @@ class OpenRange(NamedTuple):
     end: int | None = None
 
     def clamp(self, start: int, end: int) -> ClosedRange:
+        """Clamp to the inclusive byte window [start, end]."""
         begin = max(self.start, start)
-        end = min(x for x in (self.end, end) if x)
+        end = end if self.end is None else min(self.end, end)
 
         begin = min(begin, end)
         end = max(begin, end)
@@ -102,7 +103,8 @@ class RangedFileResponse(Response):
                 if not stat.S_ISREG(mode):
                     raise RuntimeError(f"File at path {self.path} is not a file.")
 
-        byte_range = self.range.clamp(0, self.stat_result.st_size)
+        # Byte offsets are inclusive, so the last valid offset is `size - 1`.
+        byte_range = self.range.clamp(0, self.stat_result.st_size - 1)
         self.set_range_headers(byte_range)
 
         async with aiofiles.open(self.path, mode="rb") as file:
@@ -150,7 +152,7 @@ class RangedStaticFiles(StaticFiles):
     ) -> Response:
         request_headers = Headers(scope=scope)
 
-        if request_headers.get("range"):
+        if request_headers.get("range") and stat_result.st_size > 0:
             response = self.ranged_file_response(
                 full_path, stat_result=stat_result, scope=scope
             )
