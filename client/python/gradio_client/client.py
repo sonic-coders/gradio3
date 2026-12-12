@@ -818,7 +818,9 @@ class Endpoint:
                     raise ValueError(result["error"])
             else:
                 response = requests.post(
-                    self.client.api_url, headers=self.client.headers, data=data
+                    self.client.api_url,
+                    headers={**self.client.headers, "Content-Type": "application/json"},
+                    data=data,
                 )
                 result = json.loads(response.content.decode("utf-8"))
             try:

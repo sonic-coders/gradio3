@@ -121,6 +121,11 @@ class App(FastAPI):
         # when instantiating an App; when they're not set, disable docs and redoc.
         kwargs.setdefault("docs_url", None)
         kwargs.setdefault("redoc_url", None)
+        # Newer FastAPI versions reject JSON bodies sent without a
+        # `Content-Type: application/json` header (as older Gradio clients do),
+        # so keep the lenient behavior when this option is available.
+        if "strict_content_type" in inspect.signature(FastAPI.__init__).parameters:
+            kwargs.setdefault("strict_content_type", False)
         super().__init__(**kwargs)
 
     def configure_app(self, blocks: gradio.Blocks) -> None:
