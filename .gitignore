@@ -11,7 +11,7 @@ __tmp/*
 
 # JS build
 gradio/templates/cdn
-gradio/templates/frontend
+gradio/templates/frontend/**/*.map
 
 # Secrets
 .env
