@@ -4,6 +4,8 @@ module use the Optional/Union notation so that they work correctly with pydantic
 from __future__ import annotations
 
 import asyncio
+import gzip
+import hashlib
 import inspect
 import json
 import mimetypes
@@ -11,7 +13,9 @@ import os
 import posixpath
 import re
 import secrets
+import stat
 import tempfile
+import threading
 import traceback
 from asyncio import TimeoutError as AsyncTimeOutError
 from collections import defaultdict
@@ -37,7 +41,7 @@ from fastapi.templating import Jinja2Templates
 from gradio_client.documentation import document, set_documentation_group
 from jinja2.exceptions import TemplateNotFound
 from starlette.background import BackgroundTask
-from starlette.responses import RedirectResponse, StreamingResponse
+from starlette.responses import RedirectResponse, Response, StreamingResponse
 from starlette.websockets import WebSocketState
 
 import gradio
@@ -98,6 +102,64 @@ client = httpx.AsyncClient()
 ###########
 # Auth
 ###########
+
+
+# --- Static frontend asset serving (compressed + cacheable) -------------------
+# The built frontend is several MB of JS. Sending it uncompressed and without
+# cache headers makes the UI very slow to load (especially over share links),
+# so compressible assets are gzip-ed once per file and cached in memory.
+_COMPRESSIBLE_SUFFIXES = {".js", ".mjs", ".css", ".svg", ".json", ".html", ".txt"}
+_MIN_COMPRESS_SIZE = 1024
+_GZIP_CACHE: dict = {}
+_GZIP_LOCK = threading.Lock()
+_ASSET_CACHE_CONTROL = "public, max-age=31536000, immutable"
+_STATIC_CACHE_CONTROL = "public, max-age=86400"
+
+
+def _asset_response(
+    file_path: str, request: fastapi.Request, cache_control: str
+) -> Response:
+    """Serve a frontend build file, gzip-compressed when the client supports it."""
+    headers = {"Cache-Control": cache_control}
+    suffix = Path(file_path).suffix.lower()
+    accepts_gzip = "gzip" in request.headers.get("accept-encoding", "").lower()
+    if (
+        suffix not in _COMPRESSIBLE_SUFFIXES
+        or not accepts_gzip
+        or "range" in request.headers
+    ):
+        return FileResponse(file_path, headers=headers)
+
+    try:
+        stat_result = os.stat(file_path)
+    except OSError:
+        raise HTTPException(404) from None
+    if not stat.S_ISREG(stat_result.st_mode):
+        raise HTTPException(404)
+    if stat_result.st_size < _MIN_COMPRESS_SIZE:
+        return FileResponse(file_path, headers=headers)
+
+    key = (file_path, stat_result.st_mtime_ns, stat_result.st_size)
+    cached = _GZIP_CACHE.get(key)
+    if cached is None:
+        with _GZIP_LOCK:
+            cached = _GZIP_CACHE.get(key)
+            if cached is None:
+                with open(file_path, "rb") as f:
+                    raw = f.read()
+                body = gzip.compress(raw, compresslevel=6, mtime=0)
+                etag = '"' + hashlib.md5(raw).hexdigest() + '-gz"'  # noqa: S324
+                cached = (body, etag)
+                _GZIP_CACHE[key] = cached
+    body, etag = cached
+
+    headers.update({"ETag": etag, "Vary": "Accept-Encoding"})
+    if etag in request.headers.get("if-none-match", ""):
+        return Response(status_code=304, headers=headers)
+    headers["Content-Encoding"] = "gzip"
+    media_type = mimetypes.guess_type(file_path)[0] or "application/octet-stream"
+    return Response(content=body, media_type=media_type, headers=headers)
+
 
 
 class App(FastAPI):
@@ -308,20 +370,20 @@ class App(FastAPI):
             return config
 
         @app.get("/static/{path:path}")
-        def static_resource(path: str):
+        def static_resource(path: str, request: fastapi.Request):
             static_file = safe_join(STATIC_PATH_LIB, path)
-            return FileResponse(static_file)
+            return _asset_response(static_file, request, _STATIC_CACHE_CONTROL)
 
         @app.get("/assets/{path:path}")
-        def build_resource(path: str):
+        def build_resource(path: str, request: fastapi.Request):
             build_file = safe_join(BUILD_PATH_LIB, path)
-            return FileResponse(build_file)
+            return _asset_response(build_file, request, _ASSET_CACHE_CONTROL)
 
         @app.get("/favicon.ico")
         async def favicon():
             blocks = app.get_blocks()
             if blocks.favicon_path is None:
-                return static_resource("img/logo.svg")
+                return FileResponse(safe_join(STATIC_PATH_LIB, "img/logo.svg"))
             else:
                 return FileResponse(blocks.favicon_path)
 
