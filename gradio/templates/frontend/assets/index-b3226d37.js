@@ -1,0 +1,2 @@
+import{T as l}from"./Textbox-db39b3d5.js";import"./index-f8e12ca8.js";/* empty css                                                  */import"./Button-2a66eb2f.js";import"./BlockTitle-495b5ee4.js";import"./Info-d1afd089.js";import"./Copy-fb6b85a7.js";const a=["static","dynamic"],n=t=>({type:{payload:"string"},description:{payload:"text string"},example_data:t.value||"hello world"});export{l as Component,n as document,a as modes};
+//# sourceMappingURL=index-b3226d37.js.map
