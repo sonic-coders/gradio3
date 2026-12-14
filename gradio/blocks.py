@@ -213,9 +213,11 @@ class Block:
             trigger_only_on_success: if True, this event will only be triggered if the previous event was successful (only applies if `trigger_after` is set)
         Returns: dependency information, dependency index
         """
+        fn_label = getattr(fn, "__name__", repr(fn))
         # Support for singular parameter
         if isinstance(inputs, set):
             inputs_as_dict = True
+            _validate_event_components(event_name, fn_label, "inputs", list(inputs))
             inputs = sorted(inputs, key=lambda x: x._id)
         else:
             inputs_as_dict = False
@@ -225,12 +227,16 @@ class Block:
                 inputs = [inputs]
 
         if isinstance(outputs, set):
+            _validate_event_components(event_name, fn_label, "outputs", list(outputs))
             outputs = sorted(outputs, key=lambda x: x._id)
         else:
             if outputs is None:
                 outputs = []
             elif not isinstance(outputs, list):
                 outputs = [outputs]
+
+        _validate_event_components(event_name, fn_label, "inputs", inputs)
+        _validate_event_components(event_name, fn_label, "outputs", outputs)
 
         if fn is not None and not cancels:
             check_function_inputs_match(fn, inputs, inputs_as_dict)
@@ -384,6 +390,25 @@ class BlockContext(Block):
         Any postprocessing needed to be performed on a block context.
         """
         return y
+
+
+def _validate_event_components(
+    event_name: str, fn_label: str, arg_name: str, components: list
+) -> None:
+    """Raise a descriptive error if `inputs`/`outputs` contain non-components.
+
+    Without this, passing e.g. an int (often a variable that shadows a component)
+    fails much later with `AttributeError: 'int' object has no attribute '_id'`.
+    """
+    for index, component in enumerate(components):
+        if not isinstance(component, Block):
+            raise TypeError(
+                f"Invalid `{arg_name}` for `{event_name}()` event handler "
+                f"`{fn_label}`: item at position {index} is {component!r} "
+                f"(type `{type(component).__name__}`), but every item must be a "
+                "Gradio component (e.g. gr.Textbox()). Check that no variable "
+                "holding a component was overwritten with another value."
+            )
 
 
 class BlockFunction:

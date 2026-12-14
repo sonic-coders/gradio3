@@ -742,8 +742,15 @@ def get_cancel_function(
     for dep in dependencies:
         if Context.root_block:
             fn_index = next(
-                i for i, d in enumerate(Context.root_block.dependencies) if d == dep
+                (i for i, d in enumerate(Context.root_block.dependencies) if d == dep),
+                None,
             )
+            if fn_index is None:
+                raise ValueError(
+                    "Invalid `cancels` argument: each item must be the return value "
+                    "of another event listener in the same Blocks "
+                    f"(e.g. `click_event = btn.click(...)`), but got {dep!r}."
+                )
             fn_to_comp[fn_index] = [
                 Context.root_block.blocks[o] for o in dep["outputs"]
             ]
