@@ -77,7 +77,10 @@ class Queue:
 
     async def start(self, ssl_verify=True):
         # So that the client is attached to the running event loop
-        self.queue_client = httpx.AsyncClient(verify=ssl_verify)
+        # No read timeout: predictions can legitimately run for a long time.
+        self.queue_client = httpx.AsyncClient(
+            verify=ssl_verify, timeout=httpx.Timeout(None, connect=30)
+        )
 
         run_coro_in_background(self.start_processing)
         run_coro_in_background(self.start_log_and_progress_updates)

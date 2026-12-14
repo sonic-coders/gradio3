@@ -1,22 +1,17 @@
 """ Functions related to analytics and telemetry. """
 from __future__ import annotations
 
-import json
 import os
-import pkgutil
 import threading
-import warnings
 from typing import Any
 
 import requests
-from packaging.version import Version
 
 import gradio
 from gradio.context import Context
 from gradio.utils import GRADIO_VERSION
 
 ANALYTICS_URL = "https://api.gradio.app/"
-PKG_VERSION_URL = "https://api.gradio.app/pkg-version"
 
 
 def analytics_enabled() -> bool:
@@ -32,29 +27,6 @@ def _do_analytics_request(url: str, data: dict[str, Any]) -> None:
         requests.post(url, data=data, timeout=5)
     except (requests.ConnectionError, requests.exceptions.ReadTimeout):
         pass  # do not push analytics if no network
-
-
-def version_check():
-    try:
-        version_data = pkgutil.get_data(__name__, "version.txt")
-        if not version_data:
-            raise FileNotFoundError
-        current_pkg_version = version_data.decode("ascii").strip()
-        latest_pkg_version = requests.get(url=PKG_VERSION_URL, timeout=3).json()[
-            "version"
-        ]
-        if Version(latest_pkg_version) > Version(current_pkg_version):
-            print(
-                f"IMPORTANT: You are using gradio version {current_pkg_version}, "
-                f"however version {latest_pkg_version} is available, please upgrade."
-            )
-            print("--------")
-    except json.decoder.JSONDecodeError:
-        warnings.warn("unable to parse version details from package URL.")
-    except KeyError:
-        warnings.warn("package URL does not contain version info.")
-    except Exception:
-        pass
 
 
 def get_local_ip_address() -> str:

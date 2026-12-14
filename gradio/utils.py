@@ -368,7 +368,7 @@ class AsyncRequest:
     You can see example usages in test_utils.py.
     """
 
-    client = httpx.AsyncClient()
+    client = httpx.AsyncClient(timeout=httpx.Timeout(None, connect=30))
 
     class Method(str, Enum):
         """

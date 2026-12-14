@@ -1,7 +1,5 @@
 import ipaddress
-import json
 import os
-import warnings
 from unittest import mock as mock
 
 import pytest
@@ -14,19 +12,6 @@ os.environ["GRADIO_ANALYTICS_ENABLED"] = "False"
 
 
 class TestAnalytics:
-    @mock.patch("requests.get")
-    def test_should_warn_with_unable_to_parse(self, mock_get, monkeypatch):
-        monkeypatch.setenv("GRADIO_ANALYTICS_ENABLED", "True")
-        mock_get.side_effect = json.decoder.JSONDecodeError("Expecting value", "", 0)
-
-        with warnings.catch_warnings(record=True) as w:
-            warnings.simplefilter("always")
-            analytics.version_check()
-            assert (
-                str(w[-1].message)
-                == "unable to parse version details from package URL."
-            )
-
     @mock.patch("requests.post")
     def test_error_analytics_doesnt_crash_on_connection_error(
         self, mock_post, monkeypatch

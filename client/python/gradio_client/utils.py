@@ -260,7 +260,7 @@ async def get_pred_from_ws(
                         # Need to reset the iterator state since the client
                         # will not reset the session
                         async with httpx.AsyncClient() as http:
-                            reset = http.post(
+                            reset = await http.post(
                                 helper.reset_url, json=json.loads(hash_data)
                             )
                             # Retrieve cancel exception from task

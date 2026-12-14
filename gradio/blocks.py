@@ -7,7 +7,6 @@ import os
 import random
 import secrets
 import sys
-import threading
 import time
 import warnings
 import webbrowser
@@ -720,10 +719,7 @@ class Blocks(BlockContext):
             if analytics_enabled is not None
             else analytics.analytics_enabled()
         )
-        if self.analytics_enabled:
-            t = threading.Thread(target=analytics.version_check)
-            t.start()
-        else:
+        if not self.analytics_enabled:
             os.environ["HF_HUB_DISABLE_TELEMETRY"] = "True"
         super().__init__(render=False, **kwargs)
         self.blocks: dict[int, Block] = {}

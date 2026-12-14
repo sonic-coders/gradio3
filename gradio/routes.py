@@ -97,7 +97,10 @@ def toorjson(value):
 templates = Jinja2Templates(directory=STATIC_TEMPLATE_LIB)
 templates.env.filters["toorjson"] = toorjson
 
-client = httpx.AsyncClient()
+# Jobs routed through the queue/proxy can run for a long time. Newer httpx versions
+# apply the client's default 5s timeout to `client.send(request)`, which made any
+# job longer than that fail with an empty "Error". Only bound the connect phase.
+client = httpx.AsyncClient(timeout=httpx.Timeout(None, connect=30))
 
 ###########
 # Auth
